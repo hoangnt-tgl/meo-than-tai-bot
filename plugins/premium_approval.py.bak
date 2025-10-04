@@ -1,0 +1,656 @@
+from pyrogram import Client, filters
+from pyrogram.types.messages_and_media.message import Message
+from pyrogram.types.bots_and_keyboards import ReplyKeyboardMarkup, ReplyKeyboardRemove, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
+from pyrogram.errors.exceptions.bad_request_400 import UserNotParticipant, UserIsBlocked
+from pymongo import MongoClient
+from plugins.constants import Constants
+from datetime import datetime
+
+BOT_USERNAME = 'TradeCoinVietNam_bot'
+
+client = MongoClient('mongodb://localhost:27017/')
+db = client.tcvn
+users = db['users']
+generated_links = db.generated_links
+RECEIVE_PROOF_0, RECEIVE_PROOF_1, RECEIVE_PROOF_2, RECEIVE_PROOF_3, WARNING_CONFIRMATION, SEND_INSTRUCTION, WAITING_FOR_APPROVAL, COMPLETED = range(
+    0, 8)
+{
+    'id': 31290312,
+    'conversation_state': -1,
+    'waiting_for_approval': [0, 1, 2]
+}
+PREMIUM_CHANNELS_NAME = [
+    'Premium Binance',
+    'Premium Metaverse - DeFi',
+    'Trade Crypto MEXC-Gate-KuCoin',
+    'Premium Futures',
+    'Hủy thao tác ❌'
+]
+PREMIUM_CHANNEL_HASHTAGS = [
+    'Premium #Binance',
+    'Premium Metaverse - #DeFi',
+    'Trade Crypto #MEXC_Gate-KuCoin',
+    'FMX #Margin',
+    ''
+]
+INSTRUCTIONS = [
+    '''
+<b>🎋 Theo ref Binance/Bybit TCVN để tham gia Binance Premium hoàn toàn miễn phí ❤️</b>
+
+⚠️ Mã ref là mã giới thiệu vào sàn, chỉ có thể điền lúc tạo tài khoản mới, không thể chỉnh sửa đối với tài khoản đã có sẵn.
+=>>> Nếu chưa theo Ref TCVN thì phải tạo tài khoản mới. Đã theo ref thì thực hiện bước 4 & bước 5.
+
+——————————————————
+
+<b>BẠN VUI LÒNG ĐỌC KỸ HƯỚNG DẪN</b>
+
+1️⃣ Tạo tài khoản mới theo link:
+- <b>Binance</b>:  go.tcvn.community/binance
+Nếu mã Ref không hiện => điền <code>RP6XOASD</code>
+- <b>Bybit</b>: go.tcvn.community/bybit
+
+2️⃣ KYC lại tài khoản mới: Hiện Binance không cho xoá tài khoản cũ nên bạn có thể mượn thông tin cá nhân của người thân để xác minh danh tính.
+
+3️⃣ Chuyển coin từ tài khoản cũ sang tài khoản mới: Bên chuyển ấn Rút, bên nhận ấn Nạp để lấy địa chỉ ví (2 bên chọn cùng chain, ưu tiên TRC20 & BEP20)
+
+<i>Hiện tại Binance phải hoàn thiện KYC mới chuyển được tiền/coin vào nhé.</i>
+
+4️⃣ Điểm danh BOT theo hướng dẫn <b>(nếu ref Binance)</b>
+Link bot: t.me/CorgiTCVNBot
+
+Bạn nào đăng kí tài khoản bằng số điện thoại thì vào BẢO MẬT để thêm địa chỉ email 👍
+
+<i><b>5️⃣ Gửi 01 video quay màn hình có chứa đầy đủ các nội dung sau:
+- Điểm danh Corgi thành công(Nếu ref Binance)
+- ID và số dư trong tài khoản (tối thiểu là $500)</b></i>
+    ''',
+    '''
+<b>🎋 Theo ref Coin98 Wallet của TCVN để tham gia Premium Metaverse - DeFi hoàn toàn miễn phí 💜</b>
+
+———————————————————————
+
+<b>BẠN VUI LÒNG ĐỌC KỸ HƯỚNG DẪN</b>
+
+1️⃣ Download <b>ví Coin98</b>:
+<a href="http://android.coin98.com/">Android</a> | <a href="http://ios.coin98.com/">iOS</a>
+
+2️⃣ Tạo tài khoản Coin98, điền mã giới thiệu 👉 <code>C988KWHWCP</code>
+
+🔆 Video hướng dẫn: youtu.be/NFWHE6sCd00
+
+🔆 Hướng dẫn chuyển tài khoản cũ sang tài khoản mới theo ref TCVN <i>(Dành cho những bạn đã có sẵn tài khoản Coin98)</i>:
+t.me/margintradingTCVN/5094?comment=5123954
+
+<b><i>3️⃣ Gửi ảnh xác minh ref</i></b>
+    ''',
+    '''
+<b>🎋 Đăng ký Ref TCVN để được join Trade Crypto MXC - Gate hoàn toàn miễn phí ❤️</b>
+
+1️⃣ Đăng ký tài khoản theo 1 trong các link bên dưới
+
+KuCoin: go.tcvn.community/kucoin
+MEXC: go.tcvn.community/mexc
+Gate: go.tcvn.community/gate
+
+<b><i>2️⃣ Gửi video quay màn hình có ID & số dư tối thiểu $500</i></b>
+    ''',
+    '''
+<b>🎋 Theo ref Binance/Bybit TCVN để tham gia Binance Premium hoàn toàn miễn phí ❤️</b>
+
+⚠️ Mã ref là mã giới thiệu vào sàn, chỉ có thể điền lúc tạo tài khoản mới, không thể chỉnh sửa đối với tài khoản đã có sẵn.
+=>>> Nếu chưa theo Ref TCVN thì phải tạo tài khoản mới. Đã theo ref thì thực hiện bước 4 & bước 5.
+
+——————————————————
+
+<b>BẠN VUI LÒNG ĐỌC KỸ HƯỚNG DẪN</b>
+
+1️⃣ Tạo tài khoản mới theo link:
+- <b>Binance</b>:  go.tcvn.community/binance
+Nếu mã Ref không hiện => điền <code>RP6XOASD</code>
+- <b>Bybit</b>: go.tcvn.community/bybit
+
+2️⃣ KYC lại tài khoản mới: Hiện Binance không cho xoá tài khoản cũ nên bạn có thể mượn thông tin cá nhân của người thân để xác minh danh tính.
+
+3️⃣ Chuyển coin từ tài khoản cũ sang tài khoản mới: Bên chuyển ấn Rút, bên nhận ấn Nạp để lấy địa chỉ ví (2 bên chọn cùng chain, ưu tiên TRC20 & BEP20)
+
+<i>Hiện tại Binance phải hoàn thiện KYC mới chuyển được tiền/coin vào nhé.</i>
+
+4️⃣ Điểm danh BOT theo hướng dẫn <b>(nếu ref Binance)</b>
+Link bot: t.me/CorgiTCVNBot
+
+Bạn nào đăng kí tài khoản bằng số điện thoại thì vào BẢO MẬT để thêm địa chỉ email 👍
+
+<i><b>5️⃣ Gửi 01 video quay màn hình có chứa đầy đủ các nội dung sau:
+- Điểm danh Corgi thành công(Nếu ref Binance)
+- ID và số dư trong tài khoản (tối thiểu là $500)</b></i>
+'''
+# '''
+# <b>🎋 Đăng ký Ref sàn Bybit của TCVN để tham gia FMX Margin hoàn toàn miễn phí 💜</b>
+
+# Link: http://partner.bybit.com/b/tcvn
+
+# <b><i>🔆 Quay video có ID & số dư tối thiểu $500 để xác minh</i></b>
+#     '''
+]
+
+INTRODUCTION_TEXT = '''
+
+'''
+
+CONFIRM_TEXT = 'Đã hiểu ✅'
+MANAGING_CHANNEL_ID = -1001691130616
+PREMIUM_CHANNEL_ID = [
+    -1001466082781,  # Binance
+    -1001486980594,  # DeFi
+    -1001370834861,  # MEXC-Gate
+    -1001459885111,  # FMX Margin
+]
+WARNING_TEXT = '''
+<b>✅ TIỀN AI NẤY GIỮ ‼️</b>
+
+❌ Admin không bao giờ nhắn tin trước
+❌ Admin không thu phí
+❌ Admin không yêu cầu chuyển tiền xác minh hoặc đặt cọc
+❌ Admin không buôn bán USDT
+❌ Admin không mời bạn đi pool, mua token vòng private, IDO, ICO…
+
+🔆 <i>Nhập <b>OK</b> để tiếp tục quy trình tham gia Premium</i>
+
+<b>✅ MỌI VẤN ĐỀ TRAO ĐỔI TRÊN NHÓM CHAT, KHÔNG NHẮN TIN RIÊNG BẤT CỨ AI, KỂ CẢ ADMIN</b>
+'''
+
+
+@Client.on_message(filters.private & filters.command('start'), group=1)
+def conv_offer_group(_, message: Message):
+    if len(message.command) > 1 and message.command[1].lower() == 'join_premium':
+        user = users.find_one({'id': message.from_user.id})
+        if not user:
+            message.reply('Vui lòng đọc thật kỹ hướng dẫn bên dưới.')
+            message.reply(
+                text=WARNING_TEXT,
+                reply_markup=ReplyKeyboardRemove()
+            )
+            data = {
+                'id': message.from_user.id,
+                'conversation_state': WARNING_CONFIRMATION,
+                'waiting_for_approval': []
+            }
+            users.insert_one(data)
+        elif user['conversation_state'] in (COMPLETED, WAITING_FOR_APPROVAL):
+            text = 'Vui lòng chọn channel Premium bạn muốn tham gia'
+            text += ', lưu ý chọn channel khác với channel bạn đang đợi duyệt!' if user[
+                'conversation_state'] == WAITING_FOR_APPROVAL else ':'
+            message.reply(
+                text=text,
+                reply_markup=ReplyKeyboardMarkup(
+                    [
+                        [PREMIUM_CHANNELS_NAME[0], PREMIUM_CHANNELS_NAME[1]],
+                        [PREMIUM_CHANNELS_NAME[2], PREMIUM_CHANNELS_NAME[3]],
+                        [PREMIUM_CHANNELS_NAME[4]]
+                    ],
+                    resize_keyboard=True,
+                    one_time_keyboard=True
+                )
+            )
+            users.update_one({'id': message.from_user.id}, {
+                            '$set': {'conversation_state': SEND_INSTRUCTION}})
+
+
+
+@Client.on_message(filters.private & filters.regex(r'^[o0]{1}k$', 2), group=1) # 2 means re.I (ignore case)
+def warning_confirmation(_, message: Message):
+    user = users.find_one({'id': message.from_user.id})
+    if user and user['conversation_state'] in (WARNING_CONFIRMATION, WAITING_FOR_APPROVAL):
+        text = 'Vui lòng chọn channel Premium bạn muốn tham gia'
+        text += ', lưu ý chọn channel khác với channel bạn đang đợi duyệt!' if user[
+            'conversation_state'] == WAITING_FOR_APPROVAL else ':'
+        message.reply(
+            text=text,
+            reply_markup=ReplyKeyboardMarkup(
+                [
+                    [PREMIUM_CHANNELS_NAME[0], PREMIUM_CHANNELS_NAME[1]],
+                    [PREMIUM_CHANNELS_NAME[2], PREMIUM_CHANNELS_NAME[3]],
+                    [PREMIUM_CHANNELS_NAME[4]]
+                ],
+                resize_keyboard=True,
+                one_time_keyboard=True
+            )
+        )
+        users.update_one({'id': message.from_user.id}, {
+                         '$set': {'conversation_state': SEND_INSTRUCTION}})
+
+
+@Client.on_message(filters.private & filters.text, group=1)
+def conv_send_instructions(client: Client, message: Message):
+    user = users.find_one({'id': message.from_user.id})
+    if user and user['conversation_state'] == SEND_INSTRUCTION and message.text == PREMIUM_CHANNELS_NAME[4]:
+        message.reply(
+            'Đã hủy thao tác.\n'
+            '\n'
+            f'Bấm vào <b>👉&nbsp;<a href="https://t.me/{BOT_USERNAME}?start=join_premium">ĐÂY</a>&nbsp;👈</b> để bắt đầu lại.',
+            reply_markup=ReplyKeyboardRemove(),
+            disable_web_page_preview=True
+        )
+        users.update_one({'id': message.from_user.id}, {
+                         '$set': {'conversation_state': COMPLETED}})
+        message.stop_propagation()
+
+    if user and user['conversation_state'] == SEND_INSTRUCTION and message.text in PREMIUM_CHANNELS_NAME:
+        if message.text == PREMIUM_CHANNELS_NAME[0]:
+            text = INSTRUCTIONS[0]
+            conversation_state = RECEIVE_PROOF_0
+        elif message.text == PREMIUM_CHANNELS_NAME[1]:
+            text = INSTRUCTIONS[1]
+            conversation_state = RECEIVE_PROOF_1
+        elif message.text == PREMIUM_CHANNELS_NAME[2]:
+            text = INSTRUCTIONS[2]
+            conversation_state = RECEIVE_PROOF_2
+        elif message.text == PREMIUM_CHANNELS_NAME[3]:
+            text = INSTRUCTIONS[3]
+            conversation_state = RECEIVE_PROOF_3
+        try:
+            chat_member = client.get_chat_member(
+                chat_id=PREMIUM_CHANNEL_ID[conversation_state],
+                user_id=message.from_user.id
+            )
+            if chat_member.status == 'member':
+                message.reply(
+                    text='Bạn đã tham gia channel này, vui lòng chọn lại channel Premium khác!',
+                    reply_markup=ReplyKeyboardMarkup(
+                        [
+                            [PREMIUM_CHANNELS_NAME[0], PREMIUM_CHANNELS_NAME[1]],
+                            [PREMIUM_CHANNELS_NAME[2], PREMIUM_CHANNELS_NAME[3]],
+                            [PREMIUM_CHANNELS_NAME[4]]
+                        ],
+                        resize_keyboard=True,
+                        one_time_keyboard=True
+                    )
+                )
+                message.stop_propagation()
+            elif conversation_state in user['waiting_for_approval']:
+                message.reply(
+                    text='Bạn đang đợi duyệt channel này, vui lòng chọn lại channel Premium khác!',
+                    reply_markup=ReplyKeyboardMarkup(
+                        [
+                            [PREMIUM_CHANNELS_NAME[0], PREMIUM_CHANNELS_NAME[1]],
+                            [PREMIUM_CHANNELS_NAME[2], PREMIUM_CHANNELS_NAME[3]],
+                            [PREMIUM_CHANNELS_NAME[4]]
+                        ],
+                        resize_keyboard=True,
+                        one_time_keyboard=True
+                    )
+                )
+                message.stop_propagation()
+            elif chat_member.status == 'kicked':
+                message.reply(
+                    'Bạn đã bị xóa khỏi channel này, vui lòng liên hệ <b>@VanMei</b> hoặc <b>@AnhTCVN</b> để biết thêm chi tiết.',
+                    reply_markup=ReplyKeyboardRemove()
+                )
+                message.stop_propagation()
+        except UserNotParticipant:
+            message.reply(
+                text=text,
+                reply_markup=ReplyKeyboardMarkup(
+                    [
+                        [CONFIRM_TEXT]
+                    ],
+                    resize_keyboard=True,
+                    one_time_keyboard=True
+                ),
+                disable_web_page_preview=True
+            )
+            users.update_one({'id': message.from_user.id}, {
+                            '$set': {'conversation_state': conversation_state}})
+            message.stop_propagation()
+        
+    elif message.text == CONFIRM_TEXT:
+        if user['conversation_state'] in (RECEIVE_PROOF_0, RECEIVE_PROOF_2, RECEIVE_PROOF_3):
+            message.reply(
+                text='Mời bạn gửi <b>VIDEO</b> xác minh. Bấm /cancel để hủy thao tác và quay lại.'
+            )
+            message.stop_propagation()
+        elif user['conversation_state'] in (RECEIVE_PROOF_1,):
+            message.reply(
+                text='Mời bạn gửi <b>HÌNH ẢNH</b> xác minh. Bấm /cancel để hủy thao tác và quay lại.'
+            )
+            message.stop_propagation()
+
+
+BUTTONS = ['reconfirm_approve', 'reconfirm_resend_proof',
+           'reconfirm_direct_message', 'approve', 'resend_proof', 'direct_message', 'cancel']
+
+
+@Client.on_message(
+    filters.private,
+    group=2)
+def conv_forward_proof(client: Client, message: Message):
+    user = users.find_one({'id': message.from_user.id})
+    if user and user['conversation_state'] in (RECEIVE_PROOF_0, RECEIVE_PROOF_1, RECEIVE_PROOF_2, RECEIVE_PROOF_3):
+        if message.text == '/cancel':
+            users.update_one({'id': message.from_user.id}, {
+                             '$set': {'conversation_state': COMPLETED}})
+            message.reply(
+                'Đã hủy thao tác.\n'
+                '\n'
+                f'Bấm vào <b>👉&nbsp;<a href="https://t.me/{BOT_USERNAME}?start=join_premium">ĐÂY</a>&nbsp;👈</b> để bắt đầu lại.',
+                reply_markup=ReplyKeyboardRemove(),
+                disable_web_page_preview=True
+            )
+            return
+        if (
+               (user['conversation_state'] in (RECEIVE_PROOF_0, RECEIVE_PROOF_2, RECEIVE_PROOF_3) and not message.video)
+            or (user['conversation_state'] in (RECEIVE_PROOF_1,) and not message.photo)
+        ) and (message.text not in PREMIUM_CHANNELS_NAME or message.text != CONFIRM_TEXT) and not message.media_group_id:
+            message.reply(
+                'Tin nhắn bạn vừa gửi không hợp lệ, vui lòng thử lại.\n'
+                '\n'
+                'Bấm /cancel để hủy thao tác.'
+            )
+            return
+        markup = InlineKeyboardMarkup(
+            [
+                [  # First row
+                    InlineKeyboardButton(
+                        'Duyệt ✅',
+                        callback_data=f'{message.from_user.id}|{user["conversation_state"]}|{BUTTONS[0]}'
+                    ),
+                    InlineKeyboardButton(
+                        'Gửi lại ⚠',
+                        callback_data=f'{message.from_user.id}|{user["conversation_state"]}|{BUTTONS[1]}'
+                    )
+                ],
+                [  # Second row
+                    InlineKeyboardButton(
+                        'Yêu cầu nhắn tin trực tiếp',
+                        callback_data=f'{message.from_user.id}|{user["conversation_state"]}|{BUTTONS[2]}'
+                    )
+                ]
+            ]
+        )
+        if user['conversation_state'] in (RECEIVE_PROOF_0, RECEIVE_PROOF_2, RECEIVE_PROOF_3) and message.video and not message.media_group_id:
+            client.send_video(
+                chat_id=MANAGING_CHANNEL_ID,
+                video=message.video.file_id,
+                caption=(
+                    f'<b><i>{message.from_user.mention}</i></b>\n'
+                    '\n'
+                    f'#u{message.from_user.id}&nbsp;#u{message.from_user.id}_{user["conversation_state"]}\n'
+                    f'<b>{PREMIUM_CHANNEL_HASHTAGS[user["conversation_state"]]}</b> #unapproved'
+                ),
+                reply_markup=markup
+            )
+            condition = True
+        elif user['conversation_state'] in (RECEIVE_PROOF_1,) and message.photo and not message.media_group_id:
+            client.send_photo(
+                chat_id=MANAGING_CHANNEL_ID,
+                photo=message.photo.file_id,
+                caption=(
+                    f'<b><i>{message.from_user.mention}</i></b>\n'
+                    '\n'
+                    f'#u{message.from_user.id}&nbsp;#u{message.from_user.id}_{user["conversation_state"]}\n'
+                    f'<b>{PREMIUM_CHANNEL_HASHTAGS[user["conversation_state"]]}</b> #unapproved'
+                ),
+                reply_markup=markup
+            )
+            condition = True
+        else:
+            condition = False
+        if condition:
+            message.reply(
+                text=(
+                    f'Đội ngũ hỗ trợ đã nhận được thông tin của bạn và sẽ phản hồi trong thời gian sớm nhất. Mã ticket: #u{message.from_user.id}_{user["conversation_state"]}\n'
+                    '\n'
+                    f'Bấm vào <b>👉&nbsp;<a href="https://t.me/{BOT_USERNAME}?start=join_premium">ĐÂY</a>&nbsp;👈</b> để đăng kí tiếp channel Premium khác của TradeCoinVietNam.'
+                ),
+                reply_markup=ReplyKeyboardRemove()
+            )
+            waiting_for_approval = user['waiting_for_approval']
+            waiting_for_approval.append(user['conversation_state'])
+            users.update_one(
+                {'id': message.from_user.id},
+                {'$set': {
+                    'conversation_state': WAITING_FOR_APPROVAL,
+                    'waiting_for_approval': waiting_for_approval,
+                }
+                })
+
+@Client.on_callback_query(filters.regex(f'^\d{{4,12}}\|\d+\|\w+$'))
+def admin_callback_button(client: Client, query: CallbackQuery):
+    parsed = query.matches[0].group(0).split('|', 2)
+    uid = int(parsed[0])
+    selected_channel = int(parsed[1])
+    action = parsed[2]
+    if action == BUTTONS[0]:  # Confirm approval
+        query.edit_message_reply_markup(
+            reply_markup=InlineKeyboardMarkup(
+                [
+                    [
+                        InlineKeyboardButton(
+                            f'Đang duyệt - {query.from_user.username}',
+                            'join_premium_info'
+                        )
+                    ],
+                    [
+                        InlineKeyboardButton(
+                            'Quay lại ↩',
+                            callback_data=f'{uid}|{selected_channel}|{BUTTONS[6]}'
+                        ),
+                        InlineKeyboardButton(
+                            'Đồng ý ✅',
+                            callback_data=f'{uid}|{selected_channel}|{BUTTONS[3]}'
+                        ),
+                    ],
+                ]
+            )
+        )
+        query.answer()
+    elif action == BUTTONS[1]:  # Confirm resend
+        query.edit_message_reply_markup(
+            reply_markup=InlineKeyboardMarkup(
+                [
+                    [
+                        InlineKeyboardButton(
+                            f'Gửi lại - {query.from_user.username}',
+                            'join_premium_info'
+                        )
+                    ],
+                    [
+                        InlineKeyboardButton(
+                            'Đồng ý ✅',
+                            callback_data=f'{uid}|{selected_channel}|{BUTTONS[4]}'
+                        ),
+                        InlineKeyboardButton(
+                            'Quay lại ↩',
+                            callback_data=f'{uid}|{selected_channel}|{BUTTONS[6]}'
+                        )
+                    ],
+                ]
+            )
+        )
+        query.answer()
+    if action == BUTTONS[2]:  # Confirm approval
+        query.edit_message_reply_markup(
+            reply_markup=InlineKeyboardMarkup(
+                [
+                    [
+                        InlineKeyboardButton(
+                            f'Nhắn tin - {query.from_user.username}',
+                            'join_premium_info'
+                        )
+                    ],
+                    [
+                        InlineKeyboardButton(
+                            'Đồng ý ✅',
+                            callback_data=f'{uid}|{selected_channel}|{BUTTONS[5]}'
+                        ),
+                        InlineKeyboardButton(
+                            'Quay lại ↩',
+                            callback_data=f'{uid}|{selected_channel}|{BUTTONS[6]}'
+                        )
+                    ],
+                ]
+            )
+        )
+        query.answer()
+    elif action == BUTTONS[3]:  # Approved
+        try:
+            link = client.create_chat_invite_link(
+                chat_id=PREMIUM_CHANNEL_ID[selected_channel],
+                member_limit=1
+            )
+            welcome_text = (
+                f'Chúc mừng bạn đã được duyệt vào channel <b>{PREMIUM_CHANNELS_NAME[selected_channel]}</b>!\n'
+                '\n'
+                f'Link tham gia: {link.invite_link}\n'
+            )
+            if selected_channel == 3:
+                link_to_chat_group = client.create_chat_invite_link(
+                    chat_id=-1001289588040,
+                    member_limit=1
+                )
+                welcome_text += f'Link nhóm chat: {link_to_chat_group.invite_link}\n\n'
+            else:
+                welcome_text += 'Channel này <b>KHÔNG CÓ NHÓM CHAT</b>, vui lòng ghi nhớ để tránh bị lừa đảo và mất tiền oan.\n\n'
+            
+            welcome_text += '<i>Lưu ý: link bên trên chỉ sử dụng được duy nhất 01 lần. <b>TradeCoinVietNam sẽ không giải quyết bất kì trường hợp link không vào được do bị lộ.</b></i>'
+            client.send_message(
+                chat_id=uid,
+                text=welcome_text,
+                disable_web_page_preview=True,
+                reply_markup=ReplyKeyboardRemove()
+            )
+            timestamp = datetime.today()
+            new_text = query.message.caption.html.replace(' #unapproved', '') + \
+                f'\n✅ #Approved by @{query.from_user.username} #u{query.from_user.id}\n' + \
+                f'#y{timestamp.year}&nbsp;#m{timestamp.month}&nbsp;#d{timestamp.day}&nbsp;#h{timestamp.hour}'
+            query.edit_message_caption(
+                caption=new_text
+            )
+            query.answer()
+        except UserIsBlocked:
+            timestamp = datetime.today()
+            new_text = query.message.caption.html.replace(' #unapproved', '') + \
+                f'\n✅ #Approved by @{query.from_user.username} #u{query.from_user.id}\n' + \
+                f'#y{timestamp.year}&nbsp;#m{timestamp.month}&nbsp;#d{timestamp.day}&nbsp;#h{timestamp.hour}&nbsp;#blocked_bot'
+            query.edit_message_caption(
+                caption=new_text
+            )
+            query.answer()
+        users.update_one(
+            {'id': uid},
+            {
+                '$set': {
+                    'conversation_state': COMPLETED,
+                }
+            }
+        )
+        generated_links.insert_one(
+            {
+                'uid': uid,
+                'selected_channel': selected_channel,
+                'link': link.invite_link,
+            }
+        )
+    elif action == BUTTONS[4]:  # Resend proof
+        try:
+            client.send_message(
+                chat_id=uid,
+                text=f'Sau khi kiểm tra, đội ngũ hỗ trợ nhận thấy minh chứng bạn gửi không hợp lệ.\n\nVui lòng bấm vào <b>👉&nbsp;<a href="https://t.me/{BOT_USERNAME}?start=join_premium">ĐÂY</a>&nbsp;👈</b> để làm lại.\nLưu ý: Hãy đọc thật kĩ nội dung hướng dẫn để gửi lại thông tin xác minh mới có đầy đủ các yếu tố cần thiết.'
+            )
+            new_text = query.message.caption.html.replace(' #unapproved', '') + \
+                f'\n❌ #Rejected by @{query.from_user.username} #u{query.from_user.id} #ineligible_proof'
+            query.edit_message_caption(
+                caption=new_text
+            )
+            query.answer()
+        except UserIsBlocked:
+            new_text = query.message.caption.html.replace(' #unapproved', '') + \
+                f'\n❌ #Rejected by @{query.from_user.username} #u{query.from_user.id} #ineligible_proof #blocked_bot'
+            query.edit_message_caption(
+                caption=new_text
+            )
+            query.answer()
+        user = users.find_one({'id': uid})
+        waiting_for_approval = list(filter((selected_channel).__ne__, user['waiting_for_approval']))
+        users.update_one(
+            {'id': uid},
+            {
+                '$set': {
+                    'conversation_state': COMPLETED,
+                    'waiting_for_approval': waiting_for_approval
+                }
+            }
+        )
+    elif action == BUTTONS[5]:  # Live support
+        try:
+            client.send_message(
+                chat_id=uid,
+                text='Vui lòng nhắn tin trực tiếp cho <b>@VanMei</b> hoặc <b>@AnhTCVN</b> để được hỗ trợ.',
+            )
+            new_text = query.message.caption.html.replace(' #unapproved', '') + \
+                f'\n❌ #Rejected by @{query.from_user.username} #u{query.from_user.id} #live_support'
+            query.edit_message_caption(
+                caption=new_text
+            )
+            query.answer()
+        except UserIsBlocked:
+            new_text = query.message.caption.html.replace(' #unapproved', '') + \
+                f'\n❌ #Rejected by @{query.from_user.username} #u{query.from_user.id} #live_support #blocked_bot'
+            query.edit_message_caption(
+                caption=new_text
+            )
+            query.answer()
+        user = users.find_one({'id': uid})
+        waiting_for_approval = list(filter((selected_channel).__ne__, user['waiting_for_approval']))
+        users.update_one(
+            {'id': uid},
+            {
+                '$set': {
+                    'conversation_state': COMPLETED,
+                    'waiting_for_approval': waiting_for_approval
+                }
+            }
+        )
+    elif action == BUTTONS[6]:  # Return to menu
+        query.edit_message_reply_markup(
+            reply_markup=InlineKeyboardMarkup(
+                [
+                    [  # First row
+                        InlineKeyboardButton(
+                            'Duyệt ✅',
+                            callback_data=f'{uid}|{selected_channel}|{BUTTONS[0]}'
+                        ),
+                        InlineKeyboardButton(
+                            'Gửi lại ⚠',
+                            callback_data=f'{uid}|{selected_channel}|{BUTTONS[1]}'
+                        )
+                    ],
+                    [  # Second row
+                        InlineKeyboardButton(
+                            'Yêu cầu nhắn tin trực tiếp',
+                            callback_data=f'{uid}|{selected_channel}|{BUTTONS[2]}'
+                        )
+                    ]
+                ]
+            )
+        )
+        query.answer()
+
+@Client.on_message(filters.command('reset_premium', '!') & filters.chat(Constants.admin_list), group=3)
+def reset_premium(_, message: Message):
+    if len(message.command) > 1:
+        try:
+            uid = int(message.command[1])
+        except ValueError:
+            message.reply('Invalid UID, please try again.')
+            return
+        is_deleted = users.delete_one({'id': uid}).deleted_count
+        if is_deleted:
+            message.reply(f'Successfully reset {uid}')
+        else:
+            message.reply(f'UID {uid} not found')
+    else:
+        message.reply('Invalid command: <code>!reset_premium uid</code>')
+# @Client.on_callback_query(filters.regex(f'^join_premium_info$'))
+# def admin_callback_button(_, query: CallbackQuery):
+#     query.answer()
